@@ -236,7 +236,7 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
     <h2>Google Drive</h2>
     <div class="card stack" id="gdCard">
       <p class="hint" id="gdInfo">Las fotos y una hoja con tus movimientos se suben solas a tu carpeta de Drive cuando hay internet.</p>
-      <div><label class="lbl" for="gdFolder">Carpeta en Drive</label><input id="gdFolder" placeholder="Nombre exacto de la carpeta"></div>
+      <div><label class="lbl" for="gdFolder">Carpeta en Drive (enlace o nombre)</label><input id="gdFolder" placeholder="Pega el enlace de la carpeta"></div>
       <div class="btns"><button class="btn" id="gdConnect" type="button">Conectar con Google</button><button class="btn ghost" id="gdSync" type="button">Subir ahora</button></div>
       <details><summary class="hint">Configuración avanzada</summary><div style="margin-top:8px"><label class="lbl" for="gdClient">ID de cliente de Google</label><input id="gdClient" placeholder="xxxx.apps.googleusercontent.com"></div></details>
     </div>
@@ -284,7 +284,8 @@ const DEF={
   catI:['Sueldo','Venta','Aporte de socio','Anticipo de cliente','Préstamo','Otros'],
   cuentas:['Pichincha - sueldo','Pichincha - libre','Banecuador - corriente','Tarjeta crédito - JEP'],
   last:{tipo:'gasto',medio:'Transferencia',cuenta:'',proyecto:PERSONAL,destino:''},
-  lastBackup:0
+  lastBackup:0,
+  gdFolder:'https://drive.google.com/drive/folders/1Vy47LTol2d1NcuPe7HXvbOY20BeFSiq5'
 };
 
 /* ---------- Almacenamiento: IndexedDB, con respaldo en memoria si falla ---------- */
@@ -608,6 +609,9 @@ const gd=(()=>{
   const qs=s=>s.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   async function folderId(){const name=(cfg.gdFolder||'').trim();if(!name)throw new Error('Escribe el nombre de tu carpeta de Drive.');
     if(cfg.gdFolderId&&cfg.gdFolderName===name)return cfg.gdFolderId;
+    const mm=name.match(/folders\/([\w-]{10,})/)||name.match(/^([\w-]{25,})$/);
+    if(mm){const r=await call(API+'/'+mm[1]+'?fields=id,name,mimeType').catch(e=>{throw new Error('No pude abrir tu carpeta de Drive. Revisa el enlace. ('+e.message+')')});
+      cfg.gdFolderId=r.id;cfg.gdFolderName=name;cfg.gdFolderLabel=r.name;saveCfg();return r.id;}
     const r=await call(API+'?'+new URLSearchParams({q:`name='${qs(name)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,fields:'files(id,name)',spaces:'drive'}));
     if(!r.files.length)throw new Error(`No encontré la carpeta "${name}" en tu Drive. Revisa el nombre exacto.`);
     cfg.gdFolderId=r.files[0].id;cfg.gdFolderName=name;saveCfg();return cfg.gdFolderId;}
