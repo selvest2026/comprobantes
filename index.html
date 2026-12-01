@@ -581,7 +581,7 @@ $('#demoOut').onclick=async()=>{for(const m of movs.filter(m=>m.ejemplo))await s
   cfg.proyectos=cfg.proyectos.filter(p=>!(p.nombre.endsWith('(ejemplo)')&&!movs.some(m=>m.proyecto===p.id||m.destino===p.id)));saveCfg();toast('Ejemplo borrado');refresh();};
 
 /* ---------- Google Drive ---------- */
-const GOOGLE_CLIENT_ID='__GOOGLE_CLIENT_ID__';
+const GOOGLE_CLIENT_ID='835030949376-h5d6ku4rfrrv45n48g63va9rq4vhet88.apps.googleusercontent.com';
 const gd=(()=>{
   const SCOPE='https://www.googleapis.com/auth/drive';
   const API='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files';
