@@ -588,23 +588,26 @@ const gd=(()=>{
   let token=null,exp=0,client=null,busy=false,last='';
   const clientId=()=>(cfg.gClient||'').trim()||(GOOGLE_CLIENT_ID.startsWith('__')?'':GOOGLE_CLIENT_ID);
   const hosted=()=>!!document.querySelector('link[rel=manifest]');
-  try{const t=JSON.parse(sessionStorage.getItem('gdTok')||'null');if(t&&t.exp>Date.now()){token=t.token;exp=t.exp}}catch(_){}
+  try{const t=JSON.parse(localStorage.getItem('gdTok')||'null');if(t&&t.exp>Date.now()){token=t.token;exp=t.exp}}catch(_){}
   const pending=()=>movs.filter(m=>!m.ejemplo).reduce((n,m)=>n+adjOf(m).filter(a=>!a.drive).length,0);
-  function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();
-    const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=()=>res();sc.onerror=()=>rej(new Error('No se pudo cargar Google'));document.head.appendChild(sc);});}
+  const redirectUri=()=>new URL('./',location.href).href;
+  function takeRedirect(){ // vuelve de Google con #access_token=...
+    if(!location.hash.includes('access_token')&&!location.hash.includes('error='))return false;
+    const h=new URLSearchParams(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);
+    if(h.get('error')){last='Google no dio permiso ('+h.get('error')+')';return false}
+    token=h.get('access_token');exp=Date.now()+(+h.get('expires_in')||3600)*1000;
+    try{localStorage.setItem('gdTok',JSON.stringify({token,exp}))}catch(_){}
+    cfg.gdConnected=true;saveCfg();return true;}
   async function getToken(interactive){
     if(token&&exp-60000>Date.now())return token;
     if(!interactive)return null;
     if(!clientId())throw new Error('Falta el ID de cliente de Google (Configuración avanzada).');
-    await loadGis();
-    return new Promise((res,rej)=>{
-      client=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:SCOPE,prompt:cfg.gdConnected?'':'consent',
-        callback:r=>{if(r.error)return rej(new Error(r.error));token=r.access_token;exp=Date.now()+(+r.expires_in||3600)*1000;
-          try{sessionStorage.setItem('gdTok',JSON.stringify({token,exp}))}catch(_){}cfg.gdConnected=true;saveCfg();res(token);},
-        error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Cerraste la ventana de Google':'Google no respondió'))});
-      client.requestAccessToken();});}
+    const q=new URLSearchParams({client_id:clientId(),redirect_uri:redirectUri(),response_type:'token',scope:SCOPE,include_granted_scopes:'true',state:'gd'});
+    if(!cfg.gdConnected)q.set('prompt','consent');
+    location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q;
+    return new Promise(()=>{});}
   async function call(url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});
-    if(r.status===401){token=null;exp=0;try{sessionStorage.removeItem('gdTok')}catch(_){}throw new Error('La sesión de Google venció. Toca "Subir ahora".');}
+    if(r.status===401){token=null;exp=0;try{localStorage.removeItem('gdTok')}catch(_){}throw new Error('La sesión de Google venció. Toca "Subir ahora".');}
     if(!r.ok)throw new Error('Drive respondió '+r.status+': '+(await r.text()).slice(0,160));return r.json();}
   const qs=s=>s.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   async function folderId(){const name=(cfg.gdFolder||'').trim();if(!name)throw new Error('Escribe el nombre de tu carpeta de Drive.');
@@ -649,12 +652,12 @@ const gd=(()=>{
     if(!hosted()){el.textContent='La subida a Drive funciona en la app instalada, no en esta vista previa.';return}
     const n=pending();let t=msg||'';
     if(!t){t=cfg.gdConnected?'Conectado.':'Aún no conectado.';t+=n?` ${n} archivos pendientes de subir.`:' Todo subido.';
-      if(cfg.gdLast)t+=' Última subida: '+new Date(cfg.gdLast).toLocaleString('es-EC',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.';
+      if(cfg.gdLast)t+=' Última subida: '+new Date(cfg.gdLast).toLocaleString('es-EC',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(/\.$/.test(new Date(cfg.gdLast).toLocaleString('es-EC',{hour:'2-digit'}))?'':'.');
       if(last)t+=' Error: '+last;}
     el.textContent=t;$('#gdFolder').value=cfg.gdFolder||'';$('#gdClient').value=cfg.gClient||'';
     $('#gdConnect').textContent=cfg.gdConnected?'Volver a conectar':'Conectar con Google';}
   function auto(){if(cfg.gdConnected&&navigator.onLine)sync(false)}
-  return{init(){render();$('#gdFolder').onchange=e=>{cfg.gdFolder=e.target.value.trim();cfg.gdFolderId='';saveCfg();};
+  return{init(){const back=takeRedirect();render();if(back)setTimeout(()=>sync(true),300);$('#gdFolder').onchange=e=>{cfg.gdFolder=e.target.value.trim();cfg.gdFolderId='';saveCfg();};
       $('#gdClient').onchange=e=>{cfg.gClient=e.target.value.trim();saveCfg();};
       $('#gdConnect').onclick=()=>{cfg.gdFolder=$('#gdFolder').value.trim();saveCfg();token=null;exp=0;sync(true)};
       $('#gdSync').onclick=()=>{cfg.gdFolder=$('#gdFolder').value.trim();saveCfg();sync(true)};
