@@ -139,6 +139,7 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
 
   <!-- REGISTRAR -->
   <section id="v-nuevo">
+    <div id="gdBanner"></div>
     <div id="backupBanner"></div>
     <form id="f" class="stack" autocomplete="off">
       <div class="seg" role="group" aria-label="Tipo">
@@ -603,7 +604,7 @@ const gd=(()=>{
     if(!interactive)return null;
     if(!clientId())throw new Error('Falta el ID de cliente de Google (Configuración avanzada).');
     const q=new URLSearchParams({client_id:clientId(),redirect_uri:redirectUri(),response_type:'token',scope:SCOPE,include_granted_scopes:'true',state:'gd'});
-    if(!cfg.gdConnected)q.set('prompt','consent');
+    if(!cfg.gdConnected)q.set('prompt','consent');else if(cfg.gdEmail)q.set('login_hint',cfg.gdEmail);
     location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q;
     return new Promise(()=>{});}
   async function call(url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});
@@ -632,6 +633,7 @@ const gd=(()=>{
     if(busy||!navigator.onLine)return;if(!cfg.gdFolder){if(interactive)toast('Escribe primero el nombre de tu carpeta');return}
     busy=true;render('Subiendo…');let up=0;
     try{if(!await getToken(interactive)){busy=false;render();return}
+      if(!cfg.gdEmail){try{const a=await call('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');cfg.gdEmail=a.user.emailAddress;saveCfg();}catch(_){}}
       const folder=await folderId();
       for(const m of movs.filter(m=>!m.ejemplo&&adjOf(m).some(a=>!a.drive))){
         const list=adjOf(m);m.adj=list;m.fotoId=null;
@@ -648,7 +650,11 @@ const gd=(()=>{
       cfg.gdLast=Date.now();saveCfg();last='';if(interactive||up)toast(up?`Subidos ${up} archivos a Drive`:'Drive al día');
     }catch(e){last=e.message;if(interactive)toast(e.message);}
     busy=false;render();}
-  function render(msg){const el=$('#gdInfo');if(!el)return;
+  function banner(){const el=$('#gdBanner');if(!el)return;
+    const n=pending(),need=hosted()&&cfg.gdConnected&&navigator.onLine&&!(token&&exp-60000>Date.now())&&(n>0||cfg.gdDirty)&&!busy;
+    el.innerHTML=need?`<div class="banner"><span>${n?n+(n>1?' archivos pendientes':' archivo pendiente'):'Cambios pendientes'} de subir a Drive.</span><button class="btn" id="gdGo" type="button">Subir</button></div>`:'';
+    const b=$('#gdGo');if(b)b.onclick=()=>sync(true);}
+  function render(msg){banner();const el=$('#gdInfo');if(!el)return;
     if(!hosted()){el.textContent='La subida a Drive funciona en la app instalada, no en esta vista previa.';return}
     const n=pending();let t=msg||'';
     if(!t){t=cfg.gdConnected?'Conectado.':'Aún no conectado.';t+=n?` ${n} archivos pendientes de subir.`:' Todo subido.';
@@ -662,7 +668,7 @@ const gd=(()=>{
       $('#gdConnect').onclick=()=>{cfg.gdFolder=$('#gdFolder').value.trim();saveCfg();token=null;exp=0;sync(true)};
       $('#gdSync').onclick=()=>{cfg.gdFolder=$('#gdFolder').value.trim();saveCfg();sync(true)};
       auto();setInterval(auto,5*60000);},
-    dirty(){cfg.gdDirty=true;saveCfg();auto();},auto,render:()=>render()};
+    dirty(){cfg.gdDirty=true;saveCfg();auto();render();},auto,render:()=>render()};
 })();
 
 /* ---------- Hoja inferior ---------- */
@@ -682,7 +688,7 @@ document.querySelector('nav.tabs').onclick=e=>{const b=e.target.closest('button'
 function refresh(){fillSelects();renderForm();renderLista();renderResumen();renderAjustes();renderBanner();gd.render();}
 
 function net(){const on=navigator.onLine;$('#netDot').classList.toggle('off',!on);$('#netTxt').textContent=on?'Guardado en este teléfono':'Sin internet · todo se guarda igual';}
-addEventListener('online',()=>{net();gd.auto()});addEventListener('offline',net);
+addEventListener('online',()=>{net();gd.auto();gd.render()});addEventListener('offline',()=>gd.render());addEventListener('offline',net);
 
 (async()=>{
   const ok=await openDB();if(!ok)db=null;
