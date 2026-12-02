@@ -161,12 +161,9 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
 
       <div class="row">
         <div><label class="lbl" for="fecha">Fecha</label><input type="date" id="fecha" required></div>
-        <div id="refWrap"><label class="lbl" for="ref" id="refLbl">N.º comprobante</label><input id="ref" inputmode="numeric" placeholder="Opcional"></div>
-      </div>
-      <div class="row">
         <div><label class="lbl" for="contra" id="contraLbl">Pagado a</label><input id="contra" list="contraList" placeholder="Persona o empresa"></div>
-        <div id="bancoWrap"><label class="lbl" for="banco">Banco</label><input id="banco" list="bancoList" placeholder="Ej. Pichincha"></div>
       </div>
+      <div hidden><span id="refLbl"></span><input id="ref"><div id="bancoWrap"><input id="banco"></div></div>
       <datalist id="contraList"></datalist>
       <datalist id="bancoList"><option value="Pichincha"><option value="Guayaquil"><option value="Pacífico"><option value="Produbanco"><option value="Bolivariano"><option value="Internacional"><option value="Austro"><option value="JEP"></datalist>
       <div><label class="lbl" for="desc">Descripción</label><input id="desc" placeholder="Ej. Cemento 20 sacos, anticipo maestro"></div>
@@ -359,7 +356,6 @@ function renderForm(){
       const[g,c]=b.dataset.k.split('|');if(st.grupo===g&&st.categoria===c){st.grupo='';st.categoria=''}else{st.grupo=g;st.categoria=c}renderForm();};}
   const m=st.medio;
   $('#refLbl').textContent=m==='Cheque'?'N.º de cheque':m==='Efectivo'?'N.º de recibo':m==='Tarjeta'?'N.º de voucher':'N.º comprobante';
-  $('#bancoWrap').hidden=(m==='Efectivo');
   $('#contraLbl').textContent=st.tipo==='ingreso'?'Recibido de':st.tipo==='traspaso'?'Persona':'Pagado a';
   $('#guardar').textContent=st.editId?'Guardar cambios':'Guardar';
   $('#cancelEdit').hidden=!st.editId;
