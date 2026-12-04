@@ -198,6 +198,8 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
   <section id="v-resumen" hidden>
     <div class="filters"><select id="rMes" aria-label="Periodo" style="grid-column:1/-1"></select></div>
     <div class="sum" id="resumen"></div>
+    <h2>Saldo de cuentas</h2>
+    <div class="sum" id="cuentasRes"></div>
     <h2>Reporte para socios</h2>
     <div class="card stack">
       <div class="row">
@@ -221,6 +223,8 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
     <h2>Cuentas</h2>
     <div class="card stack">
       <div class="chips" id="ctaList"></div>
+      <div><label class="lbl">Saldo inicial de cada cuenta</label><div id="ctaIni"></div>
+      <p class="hint">Pon cuánto tenía cada cuenta antes de empezar a usar la app. En la tarjeta de crédito pon lo que debías con signo menos, por ejemplo -250.</p></div>
       <div class="row" style="grid-template-columns:1fr auto"><input id="newCta" placeholder="Ej. Produbanco - ahorros"><button class="btn sm" id="addCta" type="button">Agregar</button></div>
       <p class="hint">Toca una cuenta para quitarla. Los movimientos ya guardados no cambian.</p>
     </div>
@@ -469,7 +473,17 @@ function totals(pid,mes){let ing=0,gas=0,tin=0,tout=0;
     if(m.tipo==='ingreso'&&m.proyecto===pid)ing+=m.monto;else if(m.tipo==='gasto'&&m.proyecto===pid)gas+=m.monto;
     else if(m.tipo==='traspaso'){if(m.proyecto===pid)tout+=m.monto;if(m.destino===pid)tin+=m.monto;}}
   return{ing,gas,tin,tout,saldo:ing-gas+tin-tout,n:movs.filter(m=>(!mes||m.fecha.startsWith(mes))&&(m.proyecto===pid||m.destino===pid)).length};}
-function renderResumen(){const mes=$('#rMes').value;
+function renderCuentas(mes){const el=$('#cuentasRes');if(!el)return;const ini=cfg.saldoIni||{};
+  const names=[...new Set([...cfg.cuentas,...movs.map(m=>m.cuenta).filter(Boolean)])];
+  const rows=names.map(c=>{let ent=0,sal=0,tot=ini[c]||0,n=0;
+    for(const m of movs){if(m.cuenta!==c||m.tipo==='traspaso')continue;const v=m.tipo==='ingreso'?m.monto:-m.monto;tot+=v;
+      if(!mes||m.fecha.startsWith(mes)){n++;if(v>0)ent+=v;else sal-=v;}}
+    return{c,ent,sal,tot,n};}).filter(r=>r.n||r.tot||cfg.cuentas.includes(r.c));
+  el.innerHTML=rows.length?rows.map(r=>`<div class="proj"><h3><span>${esc(r.c)}</span><span class="bal" style="color:${r.tot<0?'var(--out)':'var(--in)'}">${fmt(r.tot)}</span></h3>
+    <div class="kv"><div><small>Entró</small><b>${fmt(r.ent)}</b></div><div><small>Salió</small><b>${fmt(r.sal)}</b></div><div><small>Movimientos</small><b>${r.n}</b></div></div></div>`).join('')
+    +`<p class="hint">El saldo grande es el actual: saldo inicial más todo lo registrado. "Entró" y "Salió" son del periodo elegido. Los traspasos no cambian el saldo de las cuentas.</p>`
+    :`<div class="empty"><b>Sin cuentas</b>Agrégalas en Ajustes.</div>`;}
+function renderResumen(){const mes=$('#rMes').value;renderCuentas(mes);
   const cards=cfg.proyectos.map(p=>({p,t:totals(p.id,mes)})).filter(x=>x.t.n||!x.p.archivado);
   if(!movs.length){$('#resumen').innerHTML=`<div class="empty"><b>Sin movimientos todavía</b>Aquí verás cuánto entra, sale y queda en cada proyecto.</div>`;return}
   $('#resumen').innerHTML=cards.map(({p,t})=>{const pct=(t.ing+t.tin)?Math.min(100,Math.round(100*(t.gas+t.tout)/(t.ing+t.tin))):100;
@@ -535,7 +549,7 @@ $('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
     <div class="stack" style="margin-top:12px"><button class="btn" id="rsMerge">Combinar con lo que hay</button><button class="btn danger" id="rsRepl">Reemplazar todo</button><button class="btn ghost" id="rsNo">Cancelar</button></div>`);
   const go=async replace=>{if(replace){await store.clear('movs');await store.clear('fotos');cfg=Object.assign(structuredClone(DEF),d.cfg);}
     else{for(const p of d.cfg.proyectos||[])if(!cfg.proyectos.some(x=>x.id===p.id))cfg.proyectos.push(p);
-      for(const[g,l]of Object.entries(d.cfg.grupos||{})){cfg.grupos[g]=cfg.grupos[g]||[];for(const c of l)if(!cfg.grupos[g].includes(c))cfg.grupos[g].push(c);}for(const c of d.cfg.catI||[])if(!cfg.catI.includes(c))cfg.catI.push(c);for(const c of d.cfg.cuentas||[])if(!cfg.cuentas.includes(c))cfg.cuentas.push(c);}
+      for(const[g,l]of Object.entries(d.cfg.grupos||{})){cfg.grupos[g]=cfg.grupos[g]||[];for(const c of l)if(!cfg.grupos[g].includes(c))cfg.grupos[g].push(c);}for(const c of d.cfg.catI||[])if(!cfg.catI.includes(c))cfg.catI.push(c);for(const c of d.cfg.cuentas||[])if(!cfg.cuentas.includes(c))cfg.cuentas.push(c);cfg.saldoIni={...(d.cfg.saldoIni||{}),...(cfg.saldoIni||{})};}
     for(const[id,u]of Object.entries(d.fotos||{})){const o=typeof u==='string'?{d:u}:u;await store.put('fotos',{id,blob:await dataToBlob(o.d),name:o.name||'',type:o.type||''});}
     for(const m of d.movs)await store.put('movs',m);await saveCfg();await loadMovs();closeSheet();toast('Respaldo restaurado');refresh();};
   $('#rsMerge').onclick=()=>go(false);$('#rsRepl').onclick=()=>go(true);$('#rsNo').onclick=closeSheet;};
@@ -552,7 +566,10 @@ async function renderStore(){let t=db?'Guardado en este teléfono'+(persistent?'
 function renderAjustes(){
   $('#projList').innerHTML=cfg.proyectos.map(p=>`<div class="setrow"><span>${esc(p.nombre)}${p.archivado?' <span class="pill">archivado</span>':''}</span>${p.id===PERSONAL?'':`<button class="btn ghost sm" data-ren="${esc(p.id)}">Renombrar</button><button class="btn ghost sm" data-arc="${esc(p.id)}">${p.archivado?'Activar':'Archivar'}</button>`}</div>`).join('');
   const cc=(el,list,key)=>{el.innerHTML=list.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)} ✕</button>`).join('');el.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;cfg[key]=cfg[key].filter(x=>x!==b.dataset.c);saveCfg();renderAjustes();}};
-  cc($('#ctaList'),cfg.cuentas,'cuentas');const cg=$('#catGrupos');cg.innerHTML=Object.entries(cfg.grupos).map(([g,list])=>`<div><label class="lbl">${esc(g)}</label><div class="chips">${list.map(c=>`<button class="chip" data-g="${esc(g)}" data-c="${esc(c)}">${esc(c)} ✕</button>`).join('')}</div></div>`).join('');
+  cc($('#ctaList'),cfg.cuentas,'cuentas');
+  const ini=cfg.saldoIni||{};$('#ctaIni').innerHTML=cfg.cuentas.map((c,i)=>`<div class="setrow"><span>${esc(c)}</span><input id="ini${i}" data-c="${esc(c)}" inputmode="decimal" placeholder="0,00" style="max-width:130px;text-align:right" value="${ini[c]?(ini[c]/100).toFixed(2).replace('.',','):''}"></div>`).join('');
+  $('#ctaIni').onchange=e=>{const i=e.target.closest('input');if(!i)return;const raw=i.value.trim();const neg=/^-|^−/.test(raw);const v=parseMonto(raw.replace(/^[-−]/,''));cfg.saldoIni=cfg.saldoIni||{};
+    if(!raw)delete cfg.saldoIni[i.dataset.c];else if(isNaN(v)){toast('Escribe un número, por ejemplo 1250,50');return}else cfg.saldoIni[i.dataset.c]=neg?-v:v;saveCfg();toast('Saldo inicial guardado');renderResumen();};const cg=$('#catGrupos');cg.innerHTML=Object.entries(cfg.grupos).map(([g,list])=>`<div><label class="lbl">${esc(g)}</label><div class="chips">${list.map(c=>`<button class="chip" data-g="${esc(g)}" data-c="${esc(c)}">${esc(c)} ✕</button>`).join('')}</div></div>`).join('');
   cg.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;cfg.grupos[b.dataset.g]=cfg.grupos[b.dataset.g].filter(x=>x!==b.dataset.c);saveCfg();renderAjustes();};cc($('#catI'),cfg.catI,'catI');renderStore();}
 $('#projList').onclick=e=>{const r=e.target.closest('[data-ren]'),a=e.target.closest('[data-arc]');
   if(a){const p=cfg.proyectos.find(x=>x.id===a.dataset.arc);p.archivado=!p.archivado;saveCfg();refresh();}
