@@ -150,6 +150,7 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
       <div class="amount"><span>$</span><input id="monto" inputmode="decimal" placeholder="0,00" aria-label="Monto en dólares" required></div>
 
       <div><label class="lbl">Medio de pago</label><div class="chips" id="medios"></div></div>
+      <div id="refWrap" hidden><label class="lbl" for="ref" id="refLbl">N.º de cheque</label><input id="ref" inputmode="numeric" placeholder="Ej. 000249"></div>
 
       <div><label class="lbl" id="cuentaLbl">Cuenta de origen</label><div class="chips" id="cuentas"></div></div>
 
@@ -163,7 +164,7 @@ table.rep td.n,table.rep th.n{text-align:right;white-space:nowrap}
         <div><label class="lbl" for="fecha">Fecha</label><input type="date" id="fecha" required></div>
         <div><label class="lbl" for="contra" id="contraLbl">Pagado a</label><input id="contra" list="contraList" placeholder="Persona o empresa"></div>
       </div>
-      <div hidden><span id="refLbl"></span><input id="ref"><div id="bancoWrap"><input id="banco"></div></div>
+      <div hidden><div id="bancoWrap"><input id="banco"></div></div>
       <datalist id="contraList"></datalist>
       <datalist id="bancoList"><option value="Pichincha"><option value="Guayaquil"><option value="Pacífico"><option value="Produbanco"><option value="Bolivariano"><option value="Internacional"><option value="Austro"><option value="JEP"></datalist>
       <div><label class="lbl" for="desc">Descripción</label><input id="desc" placeholder="Ej. Cemento 20 sacos, anticipo maestro"></div>
@@ -355,6 +356,7 @@ function renderForm(){
     el.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;if(b.classList.contains('add')){extraAdd(b.dataset.add);return}
       const[g,c]=b.dataset.k.split('|');if(st.grupo===g&&st.categoria===c){st.grupo='';st.categoria=''}else{st.grupo=g;st.categoria=c}renderForm();};}
   const m=st.medio;
+  $('#refWrap').hidden=m!=='Cheque';
   $('#refLbl').textContent=m==='Cheque'?'N.º de cheque':m==='Efectivo'?'N.º de recibo':m==='Tarjeta'?'N.º de voucher':'N.º comprobante';
   $('#contraLbl').textContent=st.tipo==='ingreso'?'Recibido de':st.tipo==='traspaso'?'Persona':'Pagado a';
   $('#guardar').textContent=st.editId?'Guardar cambios':'Guardar';
